@@ -1,0 +1,448 @@
+"use client";
+
+import {
+  X,
+  Star,
+  Phone,
+  Pencil,
+  Trash2,
+  Check,
+  Undo2,
+  RefreshCw,
+  Plus,
+  ArrowLeft,
+} from "lucide-react";
+import { Badge } from "@/components/atoms/Badge/Badge";
+import { Button } from "@/components/atoms/Button/Button";
+import { Input } from "@/components/atoms/Input/Input";
+import { Textarea } from "@/components/atoms/Textarea/Textarea";
+import { Checkbox } from "@/components/atoms/Checkbox/Checkbox";
+import { Label } from "@/components/atoms/Label/Label";
+import { cn } from "@/lib/utils";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import type { PropertyItem } from "@/features/properties/types/propertyItem";
+
+/* 공통 필드 래퍼 */
+function Field({
+  label,
+  children,
+}: {
+  label: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[80px_1fr] items-center gap-3 text-[13px]">
+      <div className="text-muted-foreground leading-9 pt-1">{label}</div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+export type PinViewModalProps = {
+  open: boolean;
+  onClose: () => void;
+  pin: PropertyItem;
+  properties: PropertyItem[];
+  onAddProperty?: () => void;
+  onViewProperty?: (propertyId: string) => void;
+  onEdit?: () => void;
+  onDelete?: () => Promise<void> | void;
+};
+
+export default function PinViewModal({
+  open,
+  onClose,
+  pin,
+  properties,
+  onAddProperty,
+  onViewProperty,
+  onEdit,
+  onDelete,
+}: PinViewModalProps) {
+  // 모드(K&N/R)
+  const [mode, setMode] = useState<"KN" | "R">("KN");
+  const toggleMode = () => setMode((m) => (m === "KN" ? "R" : "KN"));
+
+  // 메모 (토글에 따라 한 자리에서 전환)
+  const [publicMemo, setPublicMemo] = useState(pin.view?.publicMemo || "");
+  const [secretMemo, setSecretMemo] = useState(pin.view?.secretMemo || "");
+  const memoValue = mode === "KN" ? publicMemo : secretMemo;
+  const setMemoValue = (v: string) => {
+    if (mode === "KN") setPublicMemo(v);
+    else setSecretMemo(v);
+  };
+
+  // 삭제 핸들러
+  const handleDelete = async () => {
+    if (!onDelete) return;
+    const ok = window.confirm(
+      "이 핀을 삭제할까요? 이 작업은 되돌릴 수 없습니다."
+    );
+    if (!ok) return;
+    await onDelete();
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[110]">
+      {/* 배경 딤 */}
+      <div
+        className="absolute inset-0 bg-black/40 z-10"
+        onClick={onClose}
+        aria-hidden
+      />
+
+      {/* 패널 */}
+      <div
+        className="
+          absolute left-1/2 top-1/2 w-[980px] max-w-[95vw] max-h-[92vh]
+          -translate-x-1/2 -translate-y-1/2
+          rounded-2xl bg-white shadow-xl overflow-hidden flex flex-col
+          z-20
+        "
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {/* 헤더 */}
+        <div className="flex items-center justify-between px-5 py-3 border-b shrink-0">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-semibold">핀 조회</h2>
+            <Badge variant="secondary">{pin.status}</Badge>
+            <Badge variant="outline">{pin.type}</Badge>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* 공개/비밀 메모 토글 */}
+            <Button
+              variant={mode === "R" ? "outline" : "secondary"}
+              onClick={toggleMode}
+              title={mode === "KN" ? "K&N (공개 메모)" : "R (비밀 메모)"}
+              className={cn(
+                "h-8 px-3 text-sm",
+                mode === "R" ? " bg-rose-600 text-white" : ""
+              )}
+            >
+              {mode === "KN" ? "K&N" : "R"}
+            </Button>
+
+            <Button variant="ghost" size="icon" onClick={onClose} title="닫기">
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
+
+        {/* 바디 */}
+        <div className="grid grid-cols-[300px_1fr] gap-6 px-5 py-4 flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
+          {/* 좌: 이미지 영역 */}
+          <div className="space-y-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="relative rounded-lg overflow-hidden border bg-muted/30 h-[160px]"
+              >
+                <div className="absolute left-2 top-2 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
+                  사진 {i + 1}
+                </div>
+                {pin.images && pin.images[i] ? (
+                  <img
+                    src={pin.images[i]}
+                    alt={`photo-${i}`}
+                    className="block w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-muted-foreground">
+                    이미지 없음
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* 핀 기본 정보 */}
+            <div className="space-y-2">
+              <div className="text-sm font-medium">핀 정보</div>
+              <div className="text-xs space-y-1">
+                <div>핀명: {pin.title}</div>
+                <div>주소: {pin.address}</div>
+                <div>
+                  좌표: {pin.position.lat.toFixed(6)},{" "}
+                  {pin.position.lng.toFixed(6)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 우: 상세 정보 */}
+          <div className="space-y-6">
+            {/* 핀명 */}
+            <Field label="핀명">
+              <div className="text-sm font-medium">{pin.title}</div>
+            </Field>
+
+            {/* 주소 */}
+            <Field label="주소">
+              <div className="text-sm">{pin.address}</div>
+            </Field>
+
+            {/* 엘리베이터 */}
+            <Field label="엘리베이터">
+              <div className="flex items-center gap-1">
+                <span
+                  className={cn(
+                    "px-3 py-1 rounded-md font-semibold shadow-sm",
+                    pin.view?.elevator === "O"
+                      ? "bg-blue-700 text-white"
+                      : "bg-red-600 text-white"
+                  )}
+                >
+                  {pin.view?.elevator || "O"}
+                </span>
+              </div>
+            </Field>
+
+            {/* 분양사무실 연락처 */}
+            <Field label="분양사무실">
+              <div className="space-y-2">
+                {pin.view?.officePhone && (
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-4 h-4 text-gray-400" />
+                    <span className="text-sm">{pin.view.officePhone}</span>
+                  </div>
+                )}
+                {pin.view?.officePhone2 && (
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-4 h-4 text-gray-400" />
+                    <span className="text-sm">{pin.view.officePhone2}</span>
+                  </div>
+                )}
+              </div>
+            </Field>
+
+            {/* 건물 정보 */}
+            <div className="grid grid-cols-2 gap-6">
+              <Field label="총 개동">
+                <div className="text-sm">{pin.view?.totalBuildings || "-"}</div>
+              </Field>
+              <Field label="총 층수">
+                <div className="text-sm">{pin.view?.totalFloors || "-"}</div>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6">
+              <Field label="총 세대수">
+                <div className="text-sm">
+                  {pin.view?.totalHouseholds || "-"}
+                </div>
+              </Field>
+              <Field label="잔여세대">
+                <div className="text-sm">
+                  {pin.view?.remainingHouseholds || "-"}
+                </div>
+              </Field>
+            </div>
+
+            {/* 주차 정보 */}
+            <div className="grid grid-cols-2 gap-6">
+              <Field label="주차유형">
+                <div className="text-sm">{pin.view?.parkingType || "-"}</div>
+              </Field>
+              <Field label="주차평점">
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star
+                      key={n}
+                      className={cn(
+                        "h-4 w-4",
+                        n <= (pin.view?.parkingStars || 0)
+                          ? "fill-amber-400 text-amber-400"
+                          : "text-gray-300"
+                      )}
+                    />
+                  ))}
+                </div>
+              </Field>
+            </div>
+
+            {/* 준공일/최저실입 */}
+            <div className="grid grid-cols-2 gap-6">
+              <Field label="준공일">
+                <div className="text-sm">
+                  {pin.view?.completionDate
+                    ? String(pin.view.completionDate)
+                    : "-"}
+                </div>
+              </Field>
+              <Field label="최저실입">
+                <div className="text-sm">{pin.priceText || "-"}</div>
+              </Field>
+            </div>
+
+            {/* 등기 */}
+            <Field label="등기">
+              <div className="text-sm">{pin.view?.registry || "주택"}</div>
+            </Field>
+
+            {/* 경사도/구조(등급) */}
+            <div className="grid grid-cols-2 gap-6">
+              <Field label="경사도">
+                <div className="flex items-center gap-1">
+                  <span className="px-3 py-1 rounded-md bg-blue-700 text-white font-semibold shadow-sm">
+                    {pin.view?.slopeGrade ?? "상"}
+                  </span>
+                </div>
+              </Field>
+              <Field label="구조(등급)">
+                <div className="flex items-center gap-1">
+                  <span className="px-3 py-1 rounded-md bg-blue-700 text-white font-semibold shadow-sm">
+                    {pin.view?.structureGrade ?? "상"}
+                  </span>
+                </div>
+              </Field>
+            </div>
+
+            {/* 매물 목록 */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="text-sm font-medium">매물 목록</div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={onAddProperty}
+                    className="flex items-center gap-2"
+                  >
+                    <Plus className="w-4 h-4" />
+                    매물 추가
+                  </Button>
+                </div>
+              </div>
+
+              {/* 매물 행 리스트 */}
+              {properties.length === 0 ? (
+                <div className="text-xs text-muted-foreground py-4 text-center">
+                  등록된 매물이 없습니다.
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {properties.map((property) => (
+                    <div
+                      key={property.id}
+                      className="rounded border px-2 py-1 text-xs flex flex-wrap items-center gap-2 hover:bg-gray-50 cursor-pointer"
+                      onClick={() => onViewProperty?.(property.id)}
+                    >
+                      <span className="font-medium">{property.title}</span>
+                      {property.view?.unitLines &&
+                        property.view.unitLines.length > 0 && (
+                          <>
+                            <span className="opacity-60">|</span>
+                            <span>
+                              {property.view.unitLines
+                                .map(
+                                  (line: any) =>
+                                    `${line.rooms || 0}/${line.baths || 0}`
+                                )
+                                .join(", ")}
+                            </span>
+                            {property.view.unitLines.some(
+                              (line: any) => line.duplex
+                            ) && (
+                              <>
+                                <span className="opacity-60">|</span>
+                                <span>복층</span>
+                              </>
+                            )}
+                            {property.view.unitLines.some(
+                              (line: any) => line.terrace
+                            ) && (
+                              <>
+                                <span className="opacity-60">|</span>
+                                <span>테라스</span>
+                              </>
+                            )}
+                            <span className="opacity-60">|</span>
+                            <span>
+                              {property.view.unitLines
+                                .map(
+                                  (line: any) =>
+                                    `${line.primary || 0} / ${
+                                      line.secondary || 0
+                                    }`
+                                )
+                                .join(", ")}
+                            </span>
+                          </>
+                        )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 메모 */}
+            <div
+              className={cn(
+                "rounded-md border p-3",
+                mode === "KN" ? "bg-amber-50/60" : "bg-rose-50/70"
+              )}
+            >
+              <div
+                className={cn(
+                  "text-sm font-medium mb-1",
+                  mode === "R" && "text-rose-600"
+                )}
+              >
+                {mode === "KN" ? "특이사항(공개)" : "리베이트 / 비밀 메모 (R)"}
+              </div>
+
+              <Textarea
+                value={memoValue}
+                onChange={(e) => setMemoValue(e.target.value)}
+                placeholder={mode === "KN" ? "공개 가능한 메모" : "내부 메모"}
+                rows={3}
+                className="resize-y"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 풋터 */}
+        <div className="shrink-0 border-t px-5 py-3 flex items-center">
+          <div className="text-[12px] text-muted-foreground" />
+          <div className="ml-4 flex-1 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onEdit}
+                title="수정"
+                disabled={!onEdit}
+                className={cn(
+                  "border-none shadow-transparent w-8",
+                  !onEdit && "opacity-60"
+                )}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDelete}
+                title="삭제"
+                disabled={!onDelete}
+                className={cn(
+                  "border-none shadow-transparent text-rose-600 hover:bg-rose-50 w-8",
+                  !onDelete && "opacity-60"
+                )}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
