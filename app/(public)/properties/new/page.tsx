@@ -1,4 +1,5 @@
-import { PropertyCreatePage } from "@/features/properties/pages/PropertyCreatePage";
+import MapHomePage from "@/features/properties/pages/MapHomePage";
+
 export default function Page() {
-  return <PropertyCreatePage />;
+  return <MapHomePage />;
 }

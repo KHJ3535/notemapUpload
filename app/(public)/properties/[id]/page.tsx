@@ -1,4 +1,5 @@
-import { PropertyDetailPage } from "@/features/properties/pages/PropertyDetailPage";
+import MapHomePage from "@/features/properties/pages/MapHomePage";
+
 export default function Page() {
-  return <PropertyDetailPage />;
+  return <MapHomePage />;
 }
